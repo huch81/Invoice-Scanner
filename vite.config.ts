@@ -1,23 +1,10 @@
-import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
-import react from '@vitejs/plugin-react';
+import path from "node:path";
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
 
-export default defineConfig(({ mode }) => {
-    const env = loadEnv(mode, '.', '');
-    return {
-      server: {
-        port: 3000,
-        host: '0.0.0.0',
-      },
-      plugins: [react()],
-      define: {
-        'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-        'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
-      },
-      resolve: {
-        alias: {
-          '@': path.resolve(__dirname, '.'),
-        }
-      }
-    };
+// No environment-variable injection; secrets are read only by server/index.mjs.
+export default defineConfig({
+  plugins: [react()],
+  server: { host: "127.0.0.1", port: 3000, fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/server/**"] } },
+  resolve: { alias: { "@": path.resolve(__dirname, ".") } }
 });
