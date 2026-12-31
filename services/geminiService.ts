@@ -1,94 +1,24 @@
-import { GoogleGenAI, Type } from "@google/genai";
-import { InvoiceData } from "../types";
+import type { InvoiceData } from "../types";
+let accessToken: string | null = null;
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
-const INVOICE_SCHEMA = {
-  type: Type.OBJECT,
-  properties: {
-    invoiceDate: {
-      type: Type.STRING,
-      description: "The date of the invoice (e.g., YYYY-MM-DD)."
-    },
-    invoiceNumber: {
-      type: Type.STRING,
-      description: "The unique identifier number of the invoice."
-    },
-    poNumber: {
-      type: Type.STRING,
-      description: "The Purchase Order (PO) number if available."
-    },
-    quotationNumber: {
-      type: Type.STRING,
-      description: "The Quotation number if available."
-    },
-    totalAmount: {
-      type: Type.NUMBER,
-      description: "The total amount of the invoice after tax/discounts."
-    },
-    currency: {
-      type: Type.STRING,
-      description: "The currency code (e.g., USD, TWD, EUR)."
-    },
-    items: {
-      type: Type.ARRAY,
-      description: "List of line items in the invoice.",
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          description: { type: Type.STRING },
-          quantity: { type: Type.NUMBER },
-          unitPrice: { type: Type.NUMBER },
-          total: { type: Type.NUMBER }
-        },
-        required: ["description", "quantity", "unitPrice", "total"]
-      }
-    }
-  },
-  required: ["invoiceDate", "invoiceNumber", "totalAmount", "items"]
-};
-
-export const analyzeInvoiceImage = async (base64Data: string): Promise<InvoiceData> => {
-  try {
-    // Detect MIME type from the data URL header (e.g., data:application/pdf;base64,...)
-    const mimeMatch = base64Data.match(/^data:(.*?);base64,/);
-    const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-
-    // Clean the base64 string by removing the header
-    const cleanBase64 = base64Data.replace(/^data:(.*?);base64,/, "");
-
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: {
-        parts: [
-          {
-            inlineData: {
-              mimeType: mimeType,
-              data: cleanBase64
-            }
-          },
-          {
-            text: "Analyze this invoice document. Extract the Invoice Date, Invoice Number, PO Number, Quotation Number, Total Amount, Currency, and all line items (Description, Quantity, Unit Price, Total). Return the data in valid JSON format matching the schema."
-          }
-        ]
-      },
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: INVOICE_SCHEMA,
-        systemInstruction: "You are an expert accountant AI. Be precise with numbers and OCR extraction. If a field is not present (like PO or Quotation), return an empty string. Convert dates to YYYY-MM-DD format if possible."
-      }
-    });
-
-    const text = response.text;
-    if (!text) {
-      throw new Error("No data returned from Gemini.");
-    }
-
-    const data = JSON.parse(text) as InvoiceData;
-    return data;
-
-  } catch (error) {
-    console.error("Error analyzing invoice:", error);
-    throw error;
+export async function analyzeInvoiceImage(base64Data: string): Promise<InvoiceData> {
+  const call = () => fetch("/api/analyze-invoice", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(accessToken ? {Authorization: "Basic " + btoa("app:" + accessToken)} : {}) },
+    credentials: "same-origin",
+    body: JSON.stringify({base64Data})
+  });
+  let response = await call();
+  if (response.status === 401) {
+    accessToken = null;
+    const entered = window.prompt("請輸入此 App 的專用存取密碼（不是 Gemini API 金鑰）");
+    if (!entered || !/^[!-~]{32,}$/.test(entered)) throw new Error("需要有效的 App 存取密碼。");
+    accessToken = entered;
+    response = await call();
+    if (response.status === 401) accessToken = null;
   }
-};
+  if (response.status === 413) throw new Error("檔案過大，請縮小後重試。");
+  if (response.status === 503) throw new Error("後端尚未完成安全設定。");
+  if (!response.ok) throw new Error("AI request failed (" + response.status + ").");
+  return response.json();
+}
