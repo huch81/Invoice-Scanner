@@ -1,6 +1,6 @@
 const ENDPOINT = "/api/analyze-invoice";
 const BODY_LIMIT = "14mb";
-const VALIDATE = body => Boolean(body && Object.keys(body).length === 1 && typeof body.base64Data === "string" && /^data:(?:application\/pdf|image\/(?:jpeg|png|webp|heic|heif));base64,[A-Za-z0-9+/]+={0,2}$/.test(body.base64Data) && body.base64Data.split(",")[1].length <= Math.ceil((10 * 1024 * 1024) / 3) * 4);
+import { VALIDATE } from "./validation.mjs";
 import express from "express";
 import { timingSafeEqual, createHash } from "node:crypto";
 

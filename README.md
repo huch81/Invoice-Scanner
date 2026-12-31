@@ -11,7 +11,15 @@
 3. 執行 `npm run dev`，開啟 http://127.0.0.1:3000/。開發模式只接受本機連線。
 4. `npm test` 使用模擬 Gemini 執行權限、輸入及錯誤測試，不消耗 AI 額度。
 
-### 正式部署（尚未啟用）
+### 現有雲端平台：Netlify Functions（待預覽驗收）
+
+- Netlify Functions 使用 /api/analyze-invoice，JSON 上限 4 MiB，原檔建議不超過 3 MB。
+- 平台環境變數需設定在函式 runtime：GEMINI_API_KEY（僅後端）、獨立的 APP_ACCESS_TOKEN（至少 32 字元可列印 ASCII、不得含空格）、APP_ORIGIN（例如 https://你的部署網域，無尾斜線；預覽與正式分別設定）。不要以 VITE_ 開頭，不要提交 .env 或金鑰。
+- 設定尚未完整時 API 回傳 503，不會呼叫 Gemini；未登入回傳 401。UI 僅在 401 時要求輸入 App 專用密碼，存在當次頁面記憶體、不持久化；Gemini 金鑰永遠不送至瀏覽器。
+- 目前每執行個體限制 12 次／分鐘與同時 2 次。Serverless 會擴展多執行個體，正式上線前仍須設定 Google API 專用金鑰、配額與預算，並視需求設定平台整體限流。
+- 先在 PR Preview 設定非正式測試金鑰及獨立密碼，驗證 401、400、正常的測試請求與前端建置不含金鑰；正式部署須另行驗收。注意：已部署舊前端曾內嵌真實金鑰的話，必須撤銷並替換。
+
+### 自管 Node.js 正式部署（替代方案，尚未啟用）
 
 - 請使用可執行 Node.js 的主機；GitHub Pages 只提供靜態檔，不能執行這個 API。
 - 執行 `npm run build` 後 `npm start`。設定伺服器環境變數 GEMINI_API_KEY、APP_ACCESS_TOKEN（獨立、隨機、至少 32 字元的密碼）與 APP_ORIGIN（瀏覽器實際完整 origin，例如 https://app.example.com，無尾斜線）。

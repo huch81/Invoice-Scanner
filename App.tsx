@@ -54,7 +54,7 @@ const App: React.FC = () => {
       setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: AppStatus.SUCCESS, result } : i));
     } catch (e) {
       console.error(e);
-      setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: AppStatus.ERROR, error: "識別失敗" } : i));
+      setItems(prev => prev.map(i => i.id === item.id ? { ...i, status: AppStatus.ERROR, error: e instanceof Error ? e.message : "識別失敗" } : i));
     }
   };
 
